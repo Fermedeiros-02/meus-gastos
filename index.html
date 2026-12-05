@@ -99,10 +99,10 @@ button{background:var(--ac);color:#fff;border:0;cursor:pointer;font-weight:600}b
 <label class="full">Tipo<select id="rt"><option value="gasto">Gasto fixo (assinatura, conta mensal)</option><option value="entrada">Entrada fixa (bolsa, salário)</option></select></label>
 <label class="full">Descrição<input id="rd" placeholder="Ex.: Spotify, academia, bolsa" autocomplete="off"></label>
 <label>Valor por mês<input id="rv" inputmode="decimal" placeholder="0,00" autocomplete="off"></label>
-<label>Dia do mês<input id="rdia" type="number" min="1" max="31" placeholder="Ex.: 10"></label>
+<label id="rdiaL">Dia do mês<input id="rdia" type="number" min="1" max="31" placeholder="Ex.: 10"></label>
 <label class="rg">Pagamento<select id="rpag"></select></label>
 <label class="rg">Categoria<select id="rc"></select></label>
-<label class="full">Começa em<input id="rini" type="month"></label>
+<label class="full"><span id="riniT">Começa em</span><input id="rini" type="month"></label>
 <div class="full mu" id="rprev"></div>
 <button class="full">Adicionar</button>
 </form>
@@ -210,8 +210,9 @@ function vencData(cid,i){const d=new Date(Math.floor(i/12),i%12,cartoes[cid].ven
 const parcIdx=p=>monIdx(p.inicio);
 
 /* ================= Recorrentes ================= */
+const recCartao=r=>r.tipo==="gasto"&&!!cartoes[r.pag];
 const recAtivo=(r,t)=>t>=monIdx(r.inicio)&&(!r.fim||t<=monIdx(r.fim));
-function recData(r,t){const y=Math.floor(t/12),m=t%12;const last=new Date(y,m+1,0).getDate();return new Date(y,m,Math.min(r.dia,last),12)}
+function recData(r,t){if(recCartao(r))return vencData(r.pag,t);const y=Math.floor(t/12),m=t%12;const last=new Date(y,m+1,0).getDate();return new Date(y,m,Math.min(r.dia,last),12)}
 
 /* ================= Cálculos do mês ================= */
 // Gastos do mês t (por data da compra / mês da parcela / dia da cobrança)
@@ -228,7 +229,7 @@ function entradasMes(t){const out=[];
 function itensFatura(cid,i){const its=[];
  gastos.forEach(g=>{if((g.pag||padrao.g)===cid&&faturaDe(cid,new Date(g.data))===i)its.push({d:g.desc,v:g.valor})});
  parcelas.forEach(p=>{if((p.cartao||padrao.p)!==cid)return;const k=i-parcIdx(p)+1;if(k>=1&&k<=p.n)its.push({d:`${p.desc} (${k}/${p.n})`,v:p.valorParcela})});
- recorrentes.forEach(r=>{if(r.tipo!=="gasto"||r.pag!==cid)return;for(let t=i-2;t<=i;t++)if(recAtivo(r,t)&&faturaDe(cid,recData(r,t))===i)its.push({d:`${r.desc} (fixo)`,v:r.valor})});
+ recorrentes.forEach(r=>{if(r.tipo!=="gasto"||r.pag!==cid)return;if(recAtivo(r,i))its.push({d:`${r.desc} (fixo)`,v:r.valor})});
  return its}
 function fluxo(t){const ent=entradasMes(t).reduce((s,x)=>s+x.valor,0);
  const fat=Object.keys(cartoes).map(cid=>({cid,venc:vencData(cid,t),v:itensFatura(cid,t).reduce((s,x)=>s+x.v,0)}));
@@ -271,10 +272,11 @@ let edit=null;
 function abrirEditor(kind,obj){edit={kind,obj};const g=kind==="g",e=kind==="e",r=kind==="r";
  $("shT").textContent=g?"Editar gasto":e?"Editar entrada":(obj.tipo==="entrada"?"Editar entrada fixa":"Editar gasto fixo");
  $("shD").value=obj.desc;$("shV").value=String(obj.valor).replace(".",",");
- $("shDataL").hidden=r;$("shDiaL").hidden=!r;
+ $("shDataL").hidden=r;$("shDiaL").hidden=!r||recCartao(obj);
  if(!r)$("shData").value=ymd(new Date(obj.data));else $("shDia").value=obj.dia;
  const temCat=g||(r&&obj.tipo==="gasto");$("shCatL").hidden=!temCat;$("shPagL").hidden=!temCat;
  if(temCat){catSelect($("shCat"),obj.cat);fillPag($("shPag"),g?(obj.pag||padrao.g):obj.pag)}
+ $("shPag").onchange=r?()=>{$("shDiaL").hidden=!!cartoes[$("shPag").value];if(!$("shDia").value)$("shDia").value=1}:null;
  $("sheet").hidden=false}
 const fecharEditor=()=>{$("sheet").hidden=true;edit=null};
 $("shCan").onclick=fecharEditor;$("sheet").addEventListener("click",e=>{if(e.target.id==="sheet")fecharEditor()});
@@ -282,7 +284,7 @@ $("shf").addEventListener("submit",e=>{e.preventDefault();if(!edit)return;const{
  const v=num($("shV").value),desc=$("shD").value.trim();if(!(v>0)||!desc)return;
  obj.desc=desc;obj.valor=v;
  if(kind!=="r"&&$("shData").value){const old=new Date(obj.data),nd=fromYmd($("shData").value);if(ymd(old)!==ymd(nd))obj.data=nd.toISOString()}
- if(kind==="r"){const dia=parseInt($("shDia").value,10);if(dia>=1&&dia<=31)obj.dia=dia}
+ if(kind==="r"&&!$("shDiaL").hidden){const dia=parseInt($("shDia").value,10);if(dia>=1&&dia<=31)obj.dia=dia;else obj.dia=obj.dia||1}
  if(!$("shCatL").hidden){if(obj.cat!==$("shCat").value){obj.cat=$("shCat").value;aprendido[norm(obj.desc)]=obj.cat;salvarAprendido()}obj.pag=$("shPag").value}
  salvar(kind==="g"?"gastos":kind==="e"?"entradas":"recorrentes",obj.id,obj);
  if(kind!=="r")selIdx=idxOf(new Date(obj.data));fecharEditor();render()});
@@ -363,25 +365,30 @@ function renderParc(){const proj=$("proj");proj.innerHTML="";const vals=[];
 
 /* ================= Render: Fixos ================= */
 $("rini").value=idxMon(hojeIdx);catSelect($("rc"),"Contas e assinaturas");let rcManual=false;$("rc").addEventListener("change",()=>rcManual=true);
-function rtipo(){const g=$("rt").value==="gasto";document.querySelectorAll("#rf .rg").forEach(x=>x.hidden=!g)}
+let riniManual=false;$("rini").addEventListener("input",()=>riniManual=true);
+function rtipo(){const g=$("rt").value==="gasto";document.querySelectorAll("#rf .rg").forEach(x=>x.hidden=!g);
+ const card=g&&!!cartoes[$("rpag").value];$("rdiaL").hidden=card;$("riniT").textContent=card?"Primeira fatura (mês de vencimento)":"Começa em";
+ if(!riniManual)$("rini").value=idxMon(card?faturaDe($("rpag").value,now):hojeIdx)}
+$("rpag").addEventListener("change",()=>{rtipo();rPrev()});
 $("rt").addEventListener("change",()=>{rtipo();rPrev()});
 function rPrev(){if(!rcManual&&$("rd").value.trim()){const c=categorizar($("rd").value);$("rc").value=c==="Outros"?"Contas e assinaturas":c}
- const v=num($("rv").value),dia=parseInt($("rdia").value,10);
- $("rprev").textContent=(v>0&&dia>=1&&dia<=31)?`${$("rt").value==="gasto"?"Cobrança":"Entrada"} de ${brl(v)} todo dia ${dia}, a partir de ${mesAbr(monIdx($("rini").value||idxMon(hojeIdx)))}`:""}
+ const v=num($("rv").value),dia=parseInt($("rdia").value,10),ini=mesAbr(monIdx($("rini").value||idxMon(hojeIdx)));
+ if($("rdiaL").hidden){const c=cartoes[$("rpag").value];$("rprev").textContent=v>0?`${brl(v)} em toda fatura do ${c.nome} (vence dia ${c.venc}), a partir de ${ini}`:"";return}
+ $("rprev").textContent=(v>0&&dia>=1&&dia<=31)?`${$("rt").value==="gasto"?"Cobrança":"Entrada"} de ${brl(v)} todo dia ${dia}, a partir de ${ini}`:""}
 ["rd","rv","rdia","rini"].forEach(id=>$(id).addEventListener("input",rPrev));
-$("rf").addEventListener("submit",e=>{e.preventDefault();const v=num($("rv").value),dia=parseInt($("rdia").value,10),desc=$("rd").value.trim(),ini=$("rini").value;
- if(!desc||!(v>0)||!(dia>=1&&dia<=31)||!/^\d{4}-\d{2}$/.test(ini)){$("rprev").textContent="Preencha descrição, valor, dia (1 a 31) e o mês de início.";return}
+$("rf").addEventListener("submit",e=>{e.preventDefault();const semDia=$("rdiaL").hidden,v=num($("rv").value),dia=semDia?null:parseInt($("rdia").value,10),desc=$("rd").value.trim(),ini=$("rini").value;
+ if(!desc||!(v>0)||(!semDia&&!(dia>=1&&dia<=31))||!/^\d{4}-\d{2}$/.test(ini)){$("rprev").textContent=semDia?"Preencha descrição, valor e a primeira fatura.":"Preencha descrição, valor, dia (1 a 31) e o mês de início.";return}
  const g=$("rt").value==="gasto";const r={id:novoId("r"),tipo:g?"gasto":"entrada",desc,valor:v,dia,inicio:ini,fim:null};
  if(g){r.pag=$("rpag").value;r.cat=$("rc").value}recorrentes.push(r);salvar("recorrentes",r.id,r);
- $("rd").value="";$("rv").value="";$("rdia").value="";rcManual=false;$("rprev").textContent="Adicionado.";render()});
+ $("rd").value="";$("rv").value="";$("rdia").value="";rcManual=false;riniManual=false;rtipo();$("rprev").textContent="Adicionado.";render()});
 function renderFixos(){const rl=$("rlist");rl.innerHTML="";
  const at=r=>recAtivo(r,hojeIdx)||monIdx(r.inicio)>hojeIdx;
  const gs=recorrentes.filter(r=>r.tipo==="gasto"&&at(r)),es=recorrentes.filter(r=>r.tipo==="entrada"&&at(r)),enc=recorrentes.filter(r=>!at(r));
  $("rsum").textContent=recorrentes.length?`Gastos fixos: ${brl(gs.reduce((s,r)=>s+r.valor,0))}/mês · Entradas fixas: ${brl(es.reduce((s,r)=>s+r.valor,0))}/mês`:"";
  if(!recorrentes.length){rl.innerHTML='<div class="mu" style="margin-top:6px">Nenhum fixo ainda. Cadastre assinaturas, contas mensais e entradas como bolsa ou salário.</div>';return}
  [["Gastos fixos",gs],["Entradas fixas",es],["Encerrados",enc]].forEach(([tt,rs])=>{if(!rs.length)return;rl.appendChild(el("div","sub",tt));
-  rs.sort((a,b)=>a.dia-b.dia).forEach(r=>{const it=el("div","pi");const r1=el("div","prow");r1.append(el("b",null,r.desc),el("span",r.tipo==="entrada"?"pos":null,`${r.tipo==="entrada"?"+ ":""}${brl(r.valor)}/mês`));
-   const info=`Dia ${r.dia}`+(r.tipo==="gasto"?` · ${pagNome(r.pag)} · ${r.cat}`:"")+(monIdx(r.inicio)>hojeIdx?` · começa em ${mesAbr(monIdx(r.inicio))}`:"")+(r.fim?` · até ${mesAbr(monIdx(r.fim))}`:"");
+  rs.sort((a,b)=>(a.dia||(cartoes[a.pag]||{}).venc||0)-(b.dia||(cartoes[b.pag]||{}).venc||0)).forEach(r=>{const it=el("div","pi");const r1=el("div","prow");r1.append(el("b",null,r.desc),el("span",r.tipo==="entrada"?"pos":null,`${r.tipo==="entrada"?"+ ":""}${brl(r.valor)}/mês`));
+   const info=(recCartao(r)?`Toda fatura do ${pagNome(r.pag)} · ${r.cat}`:`Dia ${r.dia}`+(r.tipo==="gasto"?` · ${pagNome(r.pag)} · ${r.cat}`:""))+(monIdx(r.inicio)>hojeIdx?` · ${recCartao(r)?"1ª fatura":"começa em"} ${mesAbr(monIdx(r.inicio))}`:"")+(r.fim?` · até ${mesAbr(monIdx(r.fim))}`:"");
    const r2=el("div","prow mu");r2.appendChild(el("span",null,info));
    const r3=el("div","prow");const ed=el("button","lk","Editar");ed.type="button";ed.onclick=()=>abrirEditor("r",r);
    const en=el("button",r.fim?"lk":"dn",r.fim?"Reativar":"Encerrar");en.type="button";
@@ -412,7 +419,7 @@ function renderAjustes(){const ob=$("orcs");if(!ob.contains(document.activeEleme
    const L=el("label",null,lb);const inp=el("input");inp.type=t;inp.value=c[k];if(t==="number"){inp.min=1;inp.max=31}
    inp.addEventListener("change",()=>{const v=t==="number"?parseInt(inp.value,10):inp.value.trim();if(t==="number"&&!(v>=1&&v<=31)||!v){inp.value=c[k];return}
     c[k]=v;salvarCfg();initPag();render()});L.appendChild(inp);row.appendChild(L)});cf.appendChild(row)})}
-function initPag(){fillPag($("pag"),padrao.g);fillPag($("pcart"),padrao.p);fillPag($("rpag"),padrao.p);fillPag($("dfg"),padrao.g);fillPag($("dfp"),padrao.p);piniPadrao()}
+function initPag(){fillPag($("pag"),padrao.g);fillPag($("pcart"),padrao.p);fillPag($("rpag"),padrao.p);fillPag($("dfg"),padrao.g);fillPag($("dfp"),padrao.p);piniPadrao();rtipo()}
 $("dfg").addEventListener("change",e=>{padrao.g=e.target.value;$("pag").value=padrao.g;salvarCfg()});
 $("dfp").addEventListener("change",e=>{padrao.p=e.target.value;$("pcart").value=padrao.p;$("rpag").value=padrao.p;piniPadrao();salvarCfg()});
 
