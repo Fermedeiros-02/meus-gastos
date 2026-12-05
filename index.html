@@ -46,16 +46,17 @@ button{background:var(--ac);color:#fff;border:0;cursor:pointer;font-weight:600}b
 <div class="mu" id="status">Carregando…</div>
 
 <style>.tabs{display:flex;gap:6px;margin-top:14px;position:sticky;top:env(safe-area-inset-top);z-index:5;background:var(--bg);padding:8px 0;overflow-x:auto;scrollbar-width:none}.tabs::-webkit-scrollbar{display:none}.tabs button{flex:1 1 auto;padding:9px 6px;font-size:14px;white-space:nowrap;background:var(--card);color:var(--tx);border:1px solid var(--bd);font-weight:500}.tabs button.on{background:var(--ac);color:#fff;border-color:var(--ac)}</style>
-<nav class="tabs"><button data-t="gastos" class="on">Gastos</button><button data-t="parc">Parcelas</button><button data-t="fixo">Fixos</button><button data-t="fat">Faturas</button><button data-t="aj">Ajustes</button></nav>
+<nav class="tabs"><button data-t="mov" class="on">Movimentação</button><button data-t="fixo">Fixos</button><button data-t="cart">Cartões</button><button data-t="aj">Ajustes</button></nav>
 
-<!-- ============ GASTOS ============ -->
-<div id="t-gastos">
+<!-- ============ MOVIMENTAÇÃO ============ -->
+<div id="t-mov">
 <style>.seg{display:flex;background:var(--bg);border-radius:10px;padding:3px;margin-bottom:10px}.seg button{flex:1;background:none;color:var(--mu);font-weight:500;padding:7px}.seg button.on{background:var(--card);color:var(--tx);box-shadow:0 1px 2px rgba(0,0,0,.12)}
-#f .row{display:grid;grid-template-columns:1.6fr 1fr 1fr;gap:8px;margin-top:8px}#f .row.e{grid-template-columns:1.35fr 2fr}#f #in{width:100%}#f #fdata{width:100%;padding:10px 8px}#f #pag{width:100%;padding:10px 6px}#f button.add{padding:10px 6px}#prev{margin-top:8px;font-size:13px;min-height:18px}</style>
+#f .row{display:grid;grid-template-columns:1.6fr 1fr 1fr;gap:8px;margin-top:8px}#f .row.e{grid-template-columns:1.35fr 2fr}#f #in{width:100%}#f #fdata{width:100%;padding:10px 8px}#f #pag{width:100%;padding:10px 6px}#f button.add{padding:10px 6px}#prev{margin-top:8px;font-size:13px;min-height:18px}#fparcL{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:14px;color:var(--mu)}#fparcL select{padding:8px 10px}</style>
 <form class="card" id="f">
 <div class="seg"><button type="button" data-m="g" class="on">Gasto</button><button type="button" data-m="e">Entrada</button></div>
 <input id="in" placeholder="Ex.: uber 23,50  ·  mercado 187,90" autocomplete="off" aria-label="Descrição e valor">
 <div class="row"><input id="fdata" type="date" aria-label="Data"><select id="pag" aria-label="Forma de pagamento"></select><button class="add">Adicionar</button></div>
+<label id="fparcL" hidden>Parcelas<select id="fparc" aria-label="Número de parcelas"></select></label>
 <div class="mu" id="prev"></div>
 </form>
 
@@ -75,24 +76,6 @@ button{background:var(--ac);color:#fff;border:0;cursor:pointer;font-weight:600}b
 <section class="card"><b>Lançamentos do mês</b><div id="lista"></div></section>
 </div>
 
-<!-- ============ PARCELAS ============ -->
-<div id="t-parc" hidden>
-<style>.pi{padding:12px 0;border-top:1px solid var(--bd)}.pi:first-child{border-top:0}.prow{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:center}.pi select{font-size:16px;padding:4px 6px;max-width:46%}.pi .trk{margin:6px 0}.proj{display:grid;grid-template-columns:70px 1fr auto;gap:8px;align-items:center;font-size:14px;margin:5px 0}</style>
-<form class="card fm" id="pf">
-<label class="full">Descrição<input id="pd" placeholder="Ex.: notebook, curso, celular" autocomplete="off"></label>
-<label>Valor<input id="pv" inputmode="decimal" placeholder="0,00" autocomplete="off"></label>
-<label>Esse valor é<select id="pt"><option value="parcela">de cada parcela</option><option value="total">o total da compra</option></select></label>
-<label>Nº de parcelas<input id="pn" type="number" min="1" max="120" value="10"></label>
-<label>1ª parcela na fatura de<input id="pini" type="month"></label>
-<label>Cartão<select id="pcart"></select></label>
-<label>Categoria<select id="pc"></select></label>
-<div class="full mu" id="pprev"></div>
-<button class="full">Adicionar parcelamento</button>
-</form>
-<section class="card"><b>Parcelas nos próximos 12 meses</b><div id="proj"></div></section>
-<section class="card"><b>Seus parcelamentos</b><div id="plist"></div></section>
-</div>
-
 <!-- ============ FIXOS ============ -->
 <div id="t-fixo" hidden>
 <form class="card fm" id="rf">
@@ -109,25 +92,46 @@ button{background:var(--ac);color:#fff;border:0;cursor:pointer;font-weight:600}b
 <section class="card"><b>Seus fixos</b><div class="mu" id="rsum" style="margin-top:2px"></div><div id="rlist"></div></section>
 </div>
 
-<!-- ============ FATURAS ============ -->
-<div id="t-fat" hidden>
-<style>.fc h3{margin:0 0 2px;font-size:17px}.fat{border-top:1px solid var(--bd);padding:8px 0}.fat summary{display:flex;justify-content:space-between;cursor:pointer;list-style:none;gap:8px}.fat summary::-webkit-details-marker{display:none}.fat .ab{color:var(--ac);font-size:12px;font-weight:600}.fat ul{margin:6px 0 4px;padding-left:16px;font-size:13px;color:var(--mu)}.fat li{display:flex;justify-content:space-between;gap:8px}</style>
+<!-- ============ CARTÕES ============ -->
+<div id="t-cart" hidden>
+<style>.fc h3{margin:0 0 2px;font-size:17px}.fat{border-top:1px solid var(--bd);padding:8px 0}.fat summary{display:flex;justify-content:space-between;cursor:pointer;list-style:none;gap:8px}.fat summary::-webkit-details-marker{display:none}.fat .ab{color:var(--ac);font-size:12px;font-weight:600}.fat ul{margin:6px 0 4px;padding-left:16px;font-size:13px;color:var(--mu)}.fat li{display:flex;justify-content:space-between;gap:8px}
+.pi{padding:12px 0;border-top:1px solid var(--bd)}.pi:first-child{border-top:0}.prow{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:center}.pi .trk{margin:6px 0}.proj{display:grid;grid-template-columns:70px 1fr auto;gap:8px;align-items:center;font-size:14px;margin:5px 0}
+.ant{margin-top:12px;border-top:1px solid var(--bd);padding-top:10px}.ant summary{cursor:pointer;color:var(--ac);font-weight:500;font-size:14px}.ant .fm{margin-top:10px}
+.cfg{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;align-items:end;padding:10px 0;border-top:1px solid var(--bd)}.cfg:first-child{border-top:0}.cfg .nm{grid-column:1/-1}#addc{margin-top:8px}.cfg label,.dfl label{font-size:12px;color:var(--mu);display:flex;flex-direction:column;gap:4px}.cfg input,.dfl select{width:100%}.dfl{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px}</style>
 <div id="fcards"></div>
+<section class="card"><b>Parcelamentos</b>
+<div class="mu" style="margin-top:2px">Compras parceladas novas: lance em Movimentação escolhendo o cartão e o nº de parcelas.</div>
+<div class="sub">Próximos 12 meses</div><div id="proj"></div>
+<div class="sub">Seus parcelamentos</div><div id="plist"></div>
+<details class="ant"><summary>+ Registrar parcelamento já em andamento</summary>
+<form class="fm" id="pf">
+<label class="full">Descrição<input id="pd" placeholder="Ex.: notebook, celular" autocomplete="off"></label>
+<label>Valor da parcela<input id="pv" inputmode="decimal" placeholder="0,00" autocomplete="off"></label>
+<label>Cartão<select id="pcart"></select></label>
+<label>Parcela atual<input id="pk" type="number" min="1" max="120" placeholder="Ex.: 4"></label>
+<label>De quantas<input id="pn" type="number" min="1" max="120" placeholder="Ex.: 10"></label>
+<label>Na fatura de<input id="pini" type="month"></label>
+<label>Categoria<select id="pc"></select></label>
+<div class="full mu" id="pprev"></div>
+<button class="full">Registrar parcelamento</button>
+</form>
+</details>
+</section>
+<section class="card"><b>Configurar cartões</b>
+<div class="mu" style="margin:2px 0 10px">Compras feitas a partir do "melhor dia de compra" entram na fatura seguinte (cartão que fecha no último dia do mês: use 1). Vencimento em fim de semana passa para segunda.</div>
+<div id="cfgs"></div>
+<button type="button" class="sec" id="addc">+ Adicionar cartão</button>
+<div class="dfl"><label>Padrão para gastos<select id="dfg"></select></label><label>Padrão para fixos<select id="dfp"></select></label></div>
+<div class="mu" id="cfgmsg" style="margin-top:8px"></div>
+</section>
 </div>
 
 <!-- ============ AJUSTES ============ -->
 <div id="t-aj" hidden>
-<style>.orc{display:grid;grid-template-columns:1fr 130px;gap:8px;align-items:center;margin:6px 0}.orc input{width:100%;text-align:right}.cfg{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;align-items:end;padding:10px 0;border-top:1px solid var(--bd)}.cfg:first-child{border-top:0}.cfg .nm{grid-column:1/-1}#addc{margin-top:8px}.cfg label,.dfl label{font-size:12px;color:var(--mu);display:flex;flex-direction:column;gap:4px}.cfg input,.dfl select{width:100%}.dfl{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px}.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.acts button,.acts label.btn{background:var(--card);color:var(--tx);border:1px solid var(--bd);font-weight:500;border-radius:10px;padding:10px 12px;cursor:pointer;font-size:16px}</style>
+<style>.orc{display:grid;grid-template-columns:1fr 130px;gap:8px;align-items:center;margin:6px 0}.orc input{width:100%;text-align:right}.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.acts button,.acts label.btn{background:var(--card);color:var(--tx);border:1px solid var(--bd);font-weight:500;border-radius:10px;padding:10px 12px;cursor:pointer;font-size:16px}</style>
 <section class="card"><b>Orçamento mensal por categoria</b>
 <div class="mu" style="margin:2px 0 8px">Deixe em branco para não ter limite. Vale para todos os meses.</div>
 <div id="orcs"></div><div class="mu" id="orcmsg"></div>
-</section>
-<section class="card"><b>Cartões</b>
-<div class="mu" style="margin:2px 0 10px">Compras feitas a partir do "melhor dia de compra" entram na fatura seguinte (cartão que fecha no último dia do mês: use 1). Vencimento em fim de semana passa para segunda.</div>
-<div id="cfgs"></div>
-<button type="button" class="sec" id="addc">+ Adicionar cartão</button>
-<div class="dfl"><label>Padrão para gastos<select id="dfg"></select></label><label>Padrão para parcelas e fixos<select id="dfp"></select></label></div>
-<div class="mu" id="cfgmsg" style="margin-top:8px"></div>
 </section>
 <section class="card"><b>Conta e backup</b>
 <div class="mu" id="quem" style="margin-top:2px"></div>
@@ -150,8 +154,10 @@ button{background:var(--ac);color:#fff;border:0;cursor:pointer;font-weight:600}b
 <label>Valor<input id="shV" inputmode="decimal" autocomplete="off"></label>
 <label id="shDataL">Data<input id="shData" type="date"></label>
 <label id="shDiaL">Dia do mês<input id="shDia" type="number" min="1" max="31"></label>
+<label id="shNL">Nº de parcelas<input id="shN" type="number" min="1" max="120"></label>
+<label id="shIniL">1ª parcela na fatura de<input id="shIni" type="month"></label>
 <label id="shCatL">Categoria<select id="shCat"></select></label>
-<label id="shPagL">Pagamento<select id="shPag"></select></label>
+<label id="shPagL"><span id="shPagT">Pagamento</span><select id="shPag"></select></label>
 <div class="full shb"><button type="button" class="dn" id="shDel">Apagar</button><span class="sp"></span><button type="button" class="sec" id="shCan">Cancelar</button><button id="shOk">Salvar</button></div>
 </form>
 </div>
@@ -204,7 +210,7 @@ function catSelect(sel,atual){sel.innerHTML="";CAT_LIST.forEach(c=>{const o=el("
 /* ================= Cartões e faturas ================= */
 const PAGS=()=>[...Object.keys(cartoes),"debito"];
 const pagNome=k=>k==="debito"?"Débito/Pix":(cartoes[k]?cartoes[k].nome:"—");
-function fillPag(sel,val){sel.innerHTML="";PAGS().forEach(k=>{const o=el("option",null,pagNome(k));o.value=k;sel.appendChild(o)});sel.value=PAGS().includes(val)?val:PAGS()[0]}
+function fillPag(sel,val,soCartao){const ks=soCartao?Object.keys(cartoes):PAGS();sel.innerHTML="";ks.forEach(k=>{const o=el("option",null,pagNome(k));o.value=k;sel.appendChild(o)});sel.value=ks.includes(val)?val:(ks[0]||"")}
 function faturaDe(cid,d){const c=cartoes[cid];if(!c)return null;
  const fech=new Date(d.getFullYear(),d.getMonth()+(d.getDate()>=c.melhor?1:0),c.melhor-1);
  let i=idxOf(fech);if(c.venc<=fech.getDate())i++;return i}
@@ -253,37 +259,54 @@ const salvarCfg=()=>{$("cfgmsg").textContent="Salvo.";salvar("config","cartoes",
 
 /* ================= Abas ================= */
 document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>{document.querySelectorAll(".tabs button").forEach(x=>x.classList.toggle("on",x===b));
- ["gastos","parc","fixo","fat","aj"].forEach(t=>$("t-"+t).hidden=b.dataset.t!==t);window.scrollTo(0,0)});
+ ["mov","fixo","cart","aj"].forEach(t=>$("t-"+t).hidden=b.dataset.t!==t);window.scrollTo(0,0)});
 
 /* ================= Novo gasto / entrada ================= */
 $("fdata").value=ymd(now);
 document.querySelectorAll(".seg button").forEach(b=>b.onclick=()=>{modo=b.dataset.m;document.querySelectorAll(".seg button").forEach(x=>x.classList.toggle("on",x===b));
- $("pag").hidden=modo==="e";$("f").querySelector(".row").classList.toggle("e",modo==="e");$("in").placeholder=modo==="e"?"Ex.: bolsa 1200  ·  monitoria 400":"Ex.: uber 23,50  ·  mercado 187,90";prevNovo()});
+ $("pag").hidden=modo==="e";$("f").querySelector(".row").classList.toggle("e",modo==="e");$("in").placeholder=modo==="e"?"Ex.: bolsa 1200  ·  monitoria 400":"Ex.: uber 23,50  ·  mercado 187,90";parcVis();prevNovo()});
+for(let n=1;n<=24;n++){const o=el("option",null,n+"x");o.value=n;$("fparc").appendChild(o)}
+const nParc=()=>$("fparcL").hidden?1:parseInt($("fparc").value,10)||1;
+function parcVis(){const card=modo==="g"&&!!cartoes[$("pag").value];$("fparcL").hidden=!card;if(!card)$("fparc").value="1"}
+const dataNovo=()=>$("fdata").value?fromYmd($("fdata").value):new Date();
 function prevNovo(){const p=parse($("in").value);if(!p){$("prev").textContent="";return}
- $("prev").textContent=modo==="e"?`→ entrada de ${brl(p.valor)}`:`→ ${brl(p.valor)} em ${categorizar(p.desc)}`}
-$("in").addEventListener("input",prevNovo);
+ if(modo==="e"){$("prev").textContent=`→ entrada de ${brl(p.valor)}`;return}
+ const cid=$("pag").value,n=nParc(),cat=categorizar(p.desc);
+ if(!cartoes[cid]){$("prev").textContent=`→ ${brl(p.valor)} em ${cat}`;return}
+ const fi=faturaDe(cid,dataNovo());
+ $("prev").textContent=n>1?`→ ${n}x de ${brl(Math.round(p.valor/n*100)/100)} em ${cat} · fatura de ${mesAbr(fi)} até ${mesAbr(fi+n-1)}`:`→ ${brl(p.valor)} em ${cat} · fatura de ${mesAbr(fi)}`}
+$("in").addEventListener("input",prevNovo);$("fparc").addEventListener("change",prevNovo);$("fdata").addEventListener("input",prevNovo);
+$("pag").addEventListener("change",()=>{parcVis();prevNovo()});
 $("f").addEventListener("submit",e=>{e.preventDefault();const p=parse($("in").value);
  if(!p){$("prev").textContent="Escreva a descrição e o valor, ex.: uber 23,50";return}
- const d=$("fdata").value?fromYmd($("fdata").value):new Date();
- if(modo==="e"){const x={id:novoId("e"),desc:p.desc,valor:p.valor,data:d.toISOString()};entradas.push(x);salvar("entradas",x.id,x)}
- else{const g={id:novoId(""),desc:p.desc,valor:p.valor,cat:categorizar(p.desc),data:d.toISOString(),pag:$("pag").value};gastos.push(g);salvar("gastos",g.id,g)}
- $("in").value="";$("prev").textContent="";$("fdata").value=ymd(new Date());selIdx=idxOf(d);render()});
+ const d=dataNovo(),n=nParc();let msg="";
+ if(modo==="e"){const x={id:novoId("e"),desc:p.desc,valor:p.valor,data:d.toISOString()};entradas.push(x);salvar("entradas",x.id,x);selIdx=idxOf(d)}
+ else if(n>1){const cid=$("pag").value,fi=faturaDe(cid,d);
+  const x={id:novoId("p"),desc:p.desc,valorParcela:Math.round(p.valor/n*100)/100,n,inicio:idxMon(fi),cat:categorizar(p.desc),cartao:cid,data:d.toISOString()};
+  parcelas.push(x);salvar("parcelas",x.id,x);selIdx=idxOf(d);msg=fi===idxOf(d)?`Parcelado em ${n}x.`:`Parcelado em ${n}x: a 1ª parcela entra em ${MESES[fi%12].toLowerCase()} (mês da fatura).`}
+ else{const g={id:novoId(""),desc:p.desc,valor:p.valor,cat:categorizar(p.desc),data:d.toISOString(),pag:$("pag").value};gastos.push(g);salvar("gastos",g.id,g);selIdx=idxOf(d)}
+ $("in").value="";$("fparc").value="1";$("fdata").value=ymd(new Date());render();$("prev").textContent=msg});
 
 /* ================= Editor ================= */
 let edit=null;
-function abrirEditor(kind,obj){edit={kind,obj};const g=kind==="g",e=kind==="e",r=kind==="r";
- $("shT").textContent=g?"Editar gasto":e?"Editar entrada":(obj.tipo==="entrada"?"Editar entrada fixa":"Editar gasto fixo");
- $("shD").value=obj.desc;$("shV").value=String(obj.valor).replace(".",",");
- $("shDataL").hidden=r;$("shDiaL").hidden=!r||recCartao(obj);
- if(!r)$("shData").value=ymd(new Date(obj.data));else $("shDia").value=obj.dia;
- const temCat=g||(r&&obj.tipo==="gasto");$("shCatL").hidden=!temCat;$("shPagL").hidden=!temCat;
- if(temCat){catSelect($("shCat"),obj.cat);fillPag($("shPag"),g?(obj.pag||padrao.g):obj.pag)}
+function abrirEditor(kind,obj){edit={kind,obj};const g=kind==="g",e=kind==="e",r=kind==="r",p=kind==="p";
+ $("shT").textContent=g?"Editar gasto":e?"Editar entrada":p?"Editar parcelamento":(obj.tipo==="entrada"?"Editar entrada fixa":"Editar gasto fixo");
+ $("shD").value=obj.desc;$("shV").value=String(p?obj.valorParcela:obj.valor).replace(".",",");
+ $("shV").parentNode.firstChild.textContent=p?"Valor da parcela":"Valor";
+ $("shDataL").hidden=r||p;$("shDiaL").hidden=!r||recCartao(obj);$("shNL").hidden=!p;$("shIniL").hidden=!p;
+ if(p){$("shN").value=obj.n;$("shIni").value=obj.inicio}
+ else if(!r)$("shData").value=ymd(new Date(obj.data));else $("shDia").value=obj.dia;
+ const temCat=g||p||(r&&obj.tipo==="gasto");$("shCatL").hidden=!temCat;$("shPagL").hidden=!temCat;$("shPagT").textContent=p?"Cartão":"Pagamento";
+ if(temCat){catSelect($("shCat"),obj.cat);fillPag($("shPag"),p?(obj.cartao||padrao.p):g?(obj.pag||padrao.g):obj.pag,p)}
  $("shPag").onchange=r?()=>{$("shDiaL").hidden=!!cartoes[$("shPag").value];if(!$("shDia").value)$("shDia").value=1}:null;
  $("sheet").hidden=false}
 const fecharEditor=()=>{$("sheet").hidden=true;edit=null};
 $("shCan").onclick=fecharEditor;$("sheet").addEventListener("click",e=>{if(e.target.id==="sheet")fecharEditor()});
 $("shf").addEventListener("submit",e=>{e.preventDefault();if(!edit)return;const{kind,obj}=edit;
  const v=num($("shV").value),desc=$("shD").value.trim();if(!(v>0)||!desc)return;
+ if(kind==="p"){const n=parseInt($("shN").value,10),ini=$("shIni").value;if(!(n>=1&&n<=120)||!/^\d{4}-\d{2}$/.test(ini))return;
+  obj.desc=desc;obj.valorParcela=v;obj.n=n;obj.inicio=ini;if(obj.cat!==$("shCat").value){obj.cat=$("shCat").value;aprendido[norm(obj.desc)]=obj.cat;salvarAprendido()}
+  if($("shPag").value)obj.cartao=$("shPag").value;salvar("parcelas",obj.id,obj);fecharEditor();render();return}
  obj.desc=desc;obj.valor=v;
  if(kind!=="r"&&$("shData").value){const old=new Date(obj.data),nd=fromYmd($("shData").value);if(ymd(old)!==ymd(nd))obj.data=nd.toISOString()}
  if(kind==="r"&&!$("shDiaL").hidden){const dia=parseInt($("shDia").value,10);if(dia>=1&&dia<=31)obj.dia=dia;else obj.dia=obj.dia||1}
@@ -293,6 +316,7 @@ $("shf").addEventListener("submit",e=>{e.preventDefault();if(!edit)return;const{
 $("shDel").onclick=()=>{if(!edit)return;const{kind,obj}=edit;
  if(kind==="g"){gastos=gastos.filter(x=>x!==obj);apagarDoc("gastos",obj.id)}
  else if(kind==="e"){entradas=entradas.filter(x=>x!==obj);apagarDoc("entradas",obj.id)}
+ else if(kind==="p"){parcelas=parcelas.filter(x=>x!==obj);apagarDoc("parcelas",obj.id)}
  else{recorrentes=recorrentes.filter(x=>x!==obj);apagarDoc("recorrentes",obj.id)}
  fecharEditor();render()};
 
@@ -327,26 +351,27 @@ function renderGastos(){const t=selIdx;$("mtit").textContent=`${MESES[t%12]} ${M
   const tag=x.k==="p"?`parcela ${x.parc}`:(x.k==="r"||x.k==="re")?"fixo":null;if(tag)d.appendChild(el("span","tag",tag));
   const meta=ent?`${dm(x.data)} · entrada`:`${x.k==="p"?"":dm(x.data)+" · "}${x.cat} · ${pagNome(x.pag)}`;
   const m=el("div","m",meta);const a=el("div","a");
-  if(x.k==="g"||x.k==="e"){const b=el("button","lk","Editar");b.type="button";b.onclick=()=>abrirEditor(x.k,x.ref);a.appendChild(b)}
+  {const k=x.k==="re"?"r":x.k;const b=el("button","lk","Editar");b.type="button";b.onclick=()=>abrirEditor(k,x.ref);a.appendChild(b)}
   it.append(d,v,m,a);l.appendChild(it)})}
 
-/* ================= Render: Parcelas ================= */
-$("pini").value=idxMon(hojeIdx);
+/* ================= Parcelamentos (aba Cartões) ================= */
 catSelect($("pc"),"Compras");let pcManual=false;$("pc").addEventListener("change",()=>pcManual=true);
 let piniManual=false;$("pini").addEventListener("input",()=>piniManual=true);
 function piniPadrao(){if(piniManual)return;const c=$("pcart").value;$("pini").value=idxMon(cartoes[c]?faturaDe(c,now):hojeIdx)}
-function lerParc(){const v=num($("pv").value),n=parseInt($("pn").value,10),ini=$("pini").value,desc=$("pd").value.trim();
- if(!desc||!(v>0)||!(n>=1)||!/^\d{4}-\d{2}$/.test(ini))return null;
- const vp=$("pt").value==="total"?Math.round(v/n*100)/100:v;return{desc,valorParcela:vp,n,inicio:ini,cat:$("pc").value,cartao:$("pcart").value}}
+function lerParc(){const v=num($("pv").value),n=parseInt($("pn").value,10),k=parseInt($("pk").value,10),ini=$("pini").value,desc=$("pd").value.trim();
+ if(!desc||!(v>0)||!(n>=1&&n<=120)||!(k>=1&&k<=n)||!/^\d{4}-\d{2}$/.test(ini)||!cartoes[$("pcart").value])return null;
+ return{desc,valorParcela:v,n,inicio:idxMon(monIdx(ini)-(k-1)),cat:$("pc").value,cartao:$("pcart").value}}
 function pPrev(){if(!pcManual&&$("pd").value.trim()){const c=categorizar($("pd").value);$("pc").value=c==="Outros"?"Compras":c}
- const p=lerParc();if(!p){$("pprev").textContent="";return}const st=parcIdx(p),k=hojeIdx-st+1;
- $("pprev").textContent=`${p.n}x de ${brl(p.valorParcela)} (total ${brl(p.valorParcela*p.n)}) · ${mesAbr(st)} a ${mesAbr(st+p.n-1)} · ${k<1?"começa no futuro":k>p.n?"já estaria quitado":`este mês é a parcela ${k}/${p.n}`}`}
-["pd","pv","pt","pn","pini"].forEach(id=>$(id).addEventListener("input",pPrev));
+ const p=lerParc();if(!p){$("pprev").textContent="";return}const st=parcIdx(p);
+ $("pprev").textContent=`${p.n}x de ${brl(p.valorParcela)} (total ${brl(p.valorParcela*p.n)}) · faturas de ${mesAbr(st)} a ${mesAbr(st+p.n-1)}`}
+["pd","pv","pk","pn","pini"].forEach(id=>$(id).addEventListener("input",pPrev));
 $("pcart").addEventListener("change",()=>{piniPadrao();pPrev()});
-$("pf").addEventListener("submit",e=>{e.preventDefault();const p=lerParc();
- if(!p){$("pprev").textContent="Preencha descrição, valor, nº de parcelas e o mês da 1ª parcela.";return}
+$("pf").addEventListener("submit",e=>{e.preventDefault();
+ if(!Object.keys(cartoes).length){$("pprev").textContent="Cadastre um cartão primeiro (Configurar cartões, abaixo).";return}
+ const p=lerParc();
+ if(!p){$("pprev").textContent="Preencha descrição, valor da parcela, parcela atual, total de parcelas e a fatura.";return}
  p.id=novoId("p");parcelas.push(p);salvar("parcelas",p.id,p);
- $("pd").value="";$("pv").value="";pcManual=false;piniManual=false;piniPadrao();$("pprev").textContent="Parcelamento adicionado.";render()});
+ ["pd","pv","pk","pn"].forEach(id=>$(id).value="");pcManual=false;piniManual=false;piniPadrao();$("pprev").textContent="Parcelamento registrado.";render()});
 function renderParc(){const proj=$("proj");proj.innerHTML="";const vals=[];
  for(let i=0;i<12;i++){const t=hojeIdx+i;vals.push([t,parcelas.reduce((s,p)=>{const k=t-parcIdx(p)+1;return s+(k>=1&&k<=p.n?p.valorParcela:0)},0)])}
  const max=Math.max(...vals.map(v=>v[1]));
@@ -360,10 +385,8 @@ function renderParc(){const proj=$("proj");proj.innerHTML="";const vals=[];
    const it=el("div","pi");const r1=el("div","prow");r1.append(el("b",null,p.desc),el("span",null,`${brl(p.valorParcela)}/mês`));
    const tr=el("div","trk"),i=el("i");i.style.width=pagas/p.n*100+"%";tr.appendChild(i);
    const r2=el("div","prow mu");r2.appendChild(el("span",null,(k<1?`Começa em ${mesAbr(st)}`:k>p.n?"Quitado":`Parcela ${k}/${p.n}`)+` · termina ${mesAbr(st+p.n-1)} · total ${brl(p.valorParcela*p.n)}`));
-   const r3=el("div","prow");const sc=catSelect(el("select"),p.cat);sc.onchange=()=>{p.cat=sc.value;aprendido[norm(p.desc)]=p.cat;salvar("parcelas",p.id,p);salvarAprendido();render()};
-   const sp=el("select");fillPag(sp,p.cartao||padrao.p);sp.onchange=()=>{p.cartao=sp.value;salvar("parcelas",p.id,p);render()};
-   const x=el("button","dn","Apagar");x.type="button";x.onclick=()=>{parcelas=parcelas.filter(y=>y!==p);apagarDoc("parcelas",p.id);render()};
-   r3.append(sc,sp,x);it.append(r1,tr,r2,r3);pl.appendChild(it)})})}
+   const r3=el("div","prow mu");r3.appendChild(el("span",null,`${pagNome(p.cartao||padrao.p)} · ${p.cat}`));const ed=el("button","lk","Editar");ed.type="button";ed.onclick=()=>abrirEditor("p",p);
+   r3.appendChild(ed);it.append(r1,tr,r2,r3);pl.appendChild(it)})})}
 
 /* ================= Render: Fixos ================= */
 $("rini").value=idxMon(hojeIdx);catSelect($("rc"),"Contas e assinaturas");let rcManual=false;$("rc").addEventListener("change",()=>rcManual=true);
@@ -397,8 +420,8 @@ function renderFixos(){const rl=$("rlist");rl.innerHTML="";
    en.onclick=()=>{r.fim=r.fim?null:idxMon(hojeIdx);salvar("recorrentes",r.id,r);render()};
    r3.append(ed,en);it.append(r1,r2,r3);rl.appendChild(it)})})}
 
-/* ================= Render: Faturas ================= */
-function renderFat(){const fc=$("fcards");fc.innerHTML="";if(!Object.keys(cartoes).length){const c=el("section","card mu","Nenhum cartão cadastrado. Adicione seus cartões em Ajustes → Cartões para acompanhar as faturas.");fc.appendChild(c);return}const hoje=new Date(now.getFullYear(),now.getMonth(),now.getDate());
+/* ================= Render: Cartões ================= */
+function renderFat(){const fc=$("fcards");fc.innerHTML="";if(!Object.keys(cartoes).length){const c=el("section","card mu","Nenhum cartão cadastrado ainda. Adicione em “Configurar cartões”, no fim desta aba, para acompanhar faturas e parcelamentos.");fc.appendChild(c);return}const hoje=new Date(now.getFullYear(),now.getMonth(),now.getDate());
  Object.entries(cartoes).forEach(([cid,c])=>{const sec=el("section","card fc");sec.append(el("h3",null,c.nome),el("div","mu",`Melhor dia de compra: ${c.melhor} · vence dia ${c.venc}`));
   const aberta=faturaDe(cid,now);
   for(let i=aberta-1;i<=aberta+4;i++){const vd=vencData(cid,i);if(i<aberta&&vd<hoje)continue;
@@ -430,9 +453,9 @@ function removerCartao(cid){const n=usosCartao(cid);
 $("addc").onclick=()=>{const id=novoId("c");cartoes[id]={nome:"Novo cartão",melhor:1,venc:10};if(padrao.g==="debito")padrao.g=id;if(padrao.p==="debito")padrao.p=id;salvarCfg();initPag();render();
  const ins=$("cfgs").querySelectorAll(".cfg:last-child input");if(ins[0]){ins[0].focus();ins[0].select()}
  $("cfgmsg").textContent="Cartão adicionado: preencha o nome, o melhor dia de compra e o vencimento."};
-function initPag(){fillPag($("pag"),padrao.g);fillPag($("pcart"),padrao.p);fillPag($("rpag"),padrao.p);fillPag($("dfg"),padrao.g);fillPag($("dfp"),padrao.p);piniPadrao();rtipo()}
-$("dfg").addEventListener("change",e=>{padrao.g=e.target.value;$("pag").value=padrao.g;salvarCfg()});
-$("dfp").addEventListener("change",e=>{padrao.p=e.target.value;$("pcart").value=padrao.p;$("rpag").value=padrao.p;piniPadrao();salvarCfg()});
+function initPag(){fillPag($("pag"),padrao.g);parcVis();fillPag($("pcart"),padrao.p,true);fillPag($("rpag"),padrao.p);fillPag($("dfg"),padrao.g);fillPag($("dfp"),padrao.p);piniPadrao();rtipo()}
+$("dfg").addEventListener("change",e=>{padrao.g=e.target.value;$("pag").value=padrao.g;parcVis();salvarCfg()});
+$("dfp").addEventListener("change",e=>{padrao.p=e.target.value;if(cartoes[padrao.p])$("pcart").value=padrao.p;$("rpag").value=padrao.p;piniPadrao();rtipo();salvarCfg()});
 
 function render(){renderGastos();renderParc();renderFixos();renderFat();renderAjustes()}
 
