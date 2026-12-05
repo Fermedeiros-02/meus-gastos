@@ -1,4 +1,4 @@
-const CACHE="meus-gastos-v5";
+const CACHE="meus-gastos-v6";
 self.addEventListener("install",()=>self.skipWaiting());
 self.addEventListener("activate",e=>e.waitUntil(self.clients.claim()));
 self.addEventListener("fetch",e=>{

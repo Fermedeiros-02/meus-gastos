@@ -97,10 +97,18 @@ button{background:var(--ac);color:#fff;border:0;cursor:pointer;font-weight:600}b
 <style>.fc h3{margin:0 0 2px;font-size:17px}.fat{border-top:1px solid var(--bd);padding:8px 0}.fat summary{display:flex;justify-content:space-between;cursor:pointer;list-style:none;gap:8px}.fat summary::-webkit-details-marker{display:none}.fat .ab{color:var(--ac);font-size:12px;font-weight:600}.fat ul{margin:6px 0 4px;padding-left:16px;font-size:13px;color:var(--mu)}.fat li{display:flex;justify-content:space-between;gap:8px}
 .pi{padding:12px 0;border-top:1px solid var(--bd)}.pi:first-child{border-top:0}.prow{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:center}.pi .trk{margin:6px 0}.proj{display:grid;grid-template-columns:70px 1fr auto;gap:8px;align-items:center;font-size:14px;margin:5px 0}
 .ant{margin-top:12px;border-top:1px solid var(--bd);padding-top:10px}.ant summary{cursor:pointer;color:var(--ac);font-weight:500;font-size:14px}.ant .fm{margin-top:10px}
-.cfg{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;align-items:end;padding:10px 0;border-top:1px solid var(--bd)}.cfg:first-child{border-top:0}.cfg .nm{grid-column:1/-1}#addc{margin-top:8px}.cfg label,.dfl label{font-size:12px;color:var(--mu);display:flex;flex-direction:column;gap:4px}.cfg input,.dfl select{width:100%}.dfl{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px}</style>
+.cfg{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;align-items:end;padding:10px 0;border-top:1px solid var(--bd)}.cfg:first-child{border-top:0}.cfg .nm{grid-column:1/-1}#addc{margin-top:8px}.cfg label,.dfl label{font-size:12px;color:var(--mu);display:flex;flex-direction:column;gap:4px}.cfg input,.dfl select{width:100%}.dfl{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px}
+details.dd>summary{display:flex;align-items:center;gap:10px;cursor:pointer;list-style:none}details.dd>summary::-webkit-details-marker{display:none}details.dd>summary .tt{flex:1;min-width:0}details.dd>summary .tt b{display:block;font-size:17px}details.dd>summary .tt .mu{display:block}details.dd>summary .ch{color:var(--mu);font-size:20px;line-height:1;transition:transform .15s}details.dd[open]>summary .ch{transform:rotate(90deg)}details.dd[open]>summary{margin-bottom:10px}</style>
+<details class="card dd" id="cfgBox"><summary><span class="tt"><b>Configurar cartão</b><span class="mu" id="cfgSum"></span></span><span class="ch">›</span></summary>
+<div class="mu" style="margin:0 0 10px">Compras feitas a partir do "melhor dia de compra" entram na fatura seguinte (cartão que fecha no último dia do mês: use 1). Vencimento em fim de semana passa para segunda.</div>
+<div id="cfgs"></div>
+<button type="button" class="sec" id="addc">+ Adicionar cartão</button>
+<div class="dfl"><label>Padrão para gastos<select id="dfg"></select></label><label>Padrão para fixos<select id="dfp"></select></label></div>
+<div class="mu" id="cfgmsg" style="margin-top:8px"></div>
+</details>
 <div id="fcards"></div>
-<section class="card"><b>Parcelamentos</b>
-<div class="mu" style="margin-top:2px">Compras parceladas novas: lance em Movimentação escolhendo o cartão e o nº de parcelas.</div>
+<details class="card dd" id="parcBox"><summary><span class="tt"><b>Parcelamentos</b><span class="mu" id="parcSum"></span></span><span class="ch">›</span></summary>
+<div class="mu">Compras parceladas novas: lance em Movimentação escolhendo o cartão e o nº de parcelas.</div>
 <div class="sub">Próximos 12 meses</div><div id="proj"></div>
 <div class="sub">Seus parcelamentos</div><div id="plist"></div>
 <details class="ant"><summary>+ Registrar parcelamento já em andamento</summary>
@@ -116,14 +124,7 @@ button{background:var(--ac);color:#fff;border:0;cursor:pointer;font-weight:600}b
 <button class="full">Registrar parcelamento</button>
 </form>
 </details>
-</section>
-<section class="card"><b>Configurar cartões</b>
-<div class="mu" style="margin:2px 0 10px">Compras feitas a partir do "melhor dia de compra" entram na fatura seguinte (cartão que fecha no último dia do mês: use 1). Vencimento em fim de semana passa para segunda.</div>
-<div id="cfgs"></div>
-<button type="button" class="sec" id="addc">+ Adicionar cartão</button>
-<div class="dfl"><label>Padrão para gastos<select id="dfg"></select></label><label>Padrão para fixos<select id="dfp"></select></label></div>
-<div class="mu" id="cfgmsg" style="margin-top:8px"></div>
-</section>
+</details>
 </div>
 
 <!-- ============ AJUSTES ============ -->
@@ -372,7 +373,9 @@ $("pf").addEventListener("submit",e=>{e.preventDefault();
  if(!p){$("pprev").textContent="Preencha descrição, valor da parcela, parcela atual, total de parcelas e a fatura.";return}
  p.id=novoId("p");parcelas.push(p);salvar("parcelas",p.id,p);
  ["pd","pv","pk","pn"].forEach(id=>$(id).value="");pcManual=false;piniManual=false;piniPadrao();$("pprev").textContent="Parcelamento registrado.";render()});
-function renderParc(){const proj=$("proj");proj.innerHTML="";const vals=[];
+function renderParc(){const ativos=parcelas.filter(p=>{const k=hojeIdx-parcIdx(p)+1;return k<=p.n});
+ const mesV=parcelas.reduce((s,p)=>{const k=hojeIdx-parcIdx(p)+1;return s+(k>=1&&k<=p.n?p.valorParcela:0)},0);
+ $("parcSum").textContent=parcelas.length?`${ativos.length} ativo(s) · ${brl(mesV)} neste mês`:"Nenhum parcelamento ainda";const proj=$("proj");proj.innerHTML="";const vals=[];
  for(let i=0;i<12;i++){const t=hojeIdx+i;vals.push([t,parcelas.reduce((s,p)=>{const k=t-parcIdx(p)+1;return s+(k>=1&&k<=p.n?p.valorParcela:0)},0)])}
  const max=Math.max(...vals.map(v=>v[1]));
  if(!max)proj.innerHTML='<div class="mu">Nenhuma parcela nos próximos meses.</div>';
@@ -421,9 +424,12 @@ function renderFixos(){const rl=$("rlist");rl.innerHTML="";
    r3.append(ed,en);it.append(r1,r2,r3);rl.appendChild(it)})})}
 
 /* ================= Render: Cartões ================= */
-function renderFat(){const fc=$("fcards");fc.innerHTML="";if(!Object.keys(cartoes).length){const c=el("section","card mu","Nenhum cartão cadastrado ainda. Adicione em “Configurar cartões”, no fim desta aba, para acompanhar faturas e parcelamentos.");fc.appendChild(c);return}const hoje=new Date(now.getFullYear(),now.getMonth(),now.getDate());
- Object.entries(cartoes).forEach(([cid,c])=>{const sec=el("section","card fc");sec.append(el("h3",null,c.nome),el("div","mu",`Melhor dia de compra: ${c.melhor} · vence dia ${c.venc}`));
-  const aberta=faturaDe(cid,now);
+const abertos=new Set();
+function renderFat(){const fc=$("fcards");fc.innerHTML="";if(!Object.keys(cartoes).length){const c=el("section","card mu","Nenhum cartão cadastrado ainda. Adicione em “Configurar cartão”, acima, para acompanhar faturas e parcelamentos.");fc.appendChild(c);return}const hoje=new Date(now.getFullYear(),now.getMonth(),now.getDate());
+ Object.entries(cartoes).forEach(([cid,c])=>{const sec=el("details","card dd fc");sec.open=abertos.has(cid);sec.addEventListener("toggle",()=>{sec.open?abertos.add(cid):abertos.delete(cid)});
+  const aberta=faturaDe(cid,now),totA=itensFatura(cid,aberta).reduce((s,x)=>s+x.v,0);
+  const sm0=el("summary"),tt=el("span","tt");tt.append(el("b",null,c.nome),el("span","mu",`Fatura aberta: ${brl(totA)} · vence ${dm(vencData(cid,aberta))}`));sm0.append(tt,el("span","ch","›"));
+  sec.append(sm0,el("div","mu",`Melhor dia de compra: ${c.melhor} · vence dia ${c.venc}`));
   for(let i=aberta-1;i<=aberta+4;i++){const vd=vencData(cid,i);if(i<aberta&&vd<hoje)continue;
    const its=itensFatura(cid,i),tot=its.reduce((s,x)=>s+x.v,0);
    const det=el("details","fat");if(i===aberta)det.open=true;const sm=el("summary");const l=el("span",null,`${MESES[i%12]} · vence ${dm(vd)} `);
@@ -438,6 +444,7 @@ function renderAjustes(){const ob=$("orcs");if(!ob.contains(document.activeEleme
    if(orcamento[c])inp.value=orcamento[c].toLocaleString("pt-BR",{minimumFractionDigits:2});
    inp.addEventListener("change",()=>{const v=num(inp.value);if(v>0)orcamento[c]=v;else{delete orcamento[c];inp.value=""}salvar("config","orcamento",{l:orcamento});$("orcmsg").textContent="Salvo.";render()});
    r.append(el("span",null,c),inp);ob.appendChild(r)})}
+ const nc=Object.keys(cartoes).length;if(!nc&&carregado&&!cfgAuto){cfgAuto=true;$("cfgBox").open=true}$("cfgSum").textContent=nc?Object.values(cartoes).map(c=>c.nome).join(" · "):"Nenhum cartão cadastrado";
  const cf=$("cfgs");if(cf.contains(document.activeElement))return;cf.innerHTML="";
  if(!Object.keys(cartoes).length)cf.appendChild(el("div","mu","Nenhum cartão cadastrado. Sem cartões, tudo é lançado como Débito/Pix."));
  Object.entries(cartoes).forEach(([cid,c])=>{const row=el("div","cfg");
@@ -447,7 +454,7 @@ function renderAjustes(){const ob=$("orcs");if(!ob.contains(document.activeEleme
     c[k]=v;salvarCfg();initPag();render()});L.appendChild(inp);row.appendChild(L)});
   const rm=el("button","dn","Remover");rm.type="button";rm.onclick=()=>removerCartao(cid);row.appendChild(rm);cf.appendChild(row)})}
 function usosCartao(cid){return gastos.filter(g=>(g.pag||padrao.g)===cid).length+parcelas.filter(p=>(p.cartao||padrao.p)===cid).length+recorrentes.filter(r=>r.pag===cid).length}
-function removerCartao(cid){const n=usosCartao(cid);
+function removerCartao(cid){if(document.activeElement)document.activeElement.blur();const n=usosCartao(cid);
  if(n){$("cfgmsg").textContent=`Não dá para remover: ${n} lançamento(s) usam o ${cartoes[cid].nome}. Mude o cartão desses lançamentos antes.`;return}
  delete cartoes[cid];if(padrao.g===cid)padrao.g="debito";if(padrao.p===cid)padrao.p="debito";salvarCfg();initPag();render()}
 $("addc").onclick=()=>{const id=novoId("c");cartoes[id]={nome:"Novo cartão",melhor:1,venc:10};if(padrao.g==="debito")padrao.g=id;if(padrao.p==="debito")padrao.p=id;salvarCfg();initPag();render();
@@ -467,9 +474,9 @@ function aplicar(rows){gastos=[];parcelas=[];entradas=[];recorrentes=[];cartoes=
  if(!Object.keys(cartoes).length){const usados=new Set([...gastos.map(g=>g.pag||"inter"),...parcelas.map(p=>p.cartao||"ailos"),...recorrentes.map(r=>r.pag)]);
   Object.keys(CARTOES_ANTIGOS).forEach(k=>{if(usados.has(k))cartoes[k]={...CARTOES_ANTIGOS[k]}});
   if(Object.keys(cartoes).length){padrao={g:cartoes.inter?"inter":"debito",p:cartoes.ailos?"ailos":"debito"};salvar("config","cartoes",{c:cartoes,padrao})}}}
-let carregando=false;
+let carregando=false,carregado=false,cfgAuto=false;
 async function carregar(){if(carregando||pend)return;carregando=true;
- try{const{data,error}=await sb.from("docs").select("col,id,data");if(error)throw error;aplicar(data);saveLocal();initPag();render();setStatus("Sincronizado")}
+ try{const{data,error}=await sb.from("docs").select("col,id,data");if(error)throw error;aplicar(data);carregado=true;saveLocal();initPag();render();setStatus("Sincronizado")}
  catch(e){setStatus("Sem conexão — mostrando a última versão salva neste aparelho.")}finally{carregando=false}}
 function mostrar(q){$("login").hidden=q!=="login";$("app").hidden=q!=="app"}
 async function entrarApp(session){uid=session.user.id;$("quem").textContent="Conectado como "+session.user.email;
