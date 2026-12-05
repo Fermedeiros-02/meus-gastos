@@ -218,6 +218,10 @@ function faturaDe(cid,d){const c=cartoes[cid];if(!c)return null;
  let i=idxOf(fech);if(c.venc<=fech.getDate())i++;return i}
 function vencData(cid,i){const d=new Date(Math.floor(i/12),i%12,cartoes[cid].venc);const w=d.getDay();if(w===6)d.setDate(d.getDate()+2);if(w===0)d.setDate(d.getDate()+1);return d}
 const parcIdx=p=>monIdx(p.inicio);
+// valor da parcela k (a 1ª leva a diferença de centavos, como nos bancos)
+const vParc=(p,k)=>Math.round((p.valorParcela+(k===1&&p.dif?p.dif:0))*100)/100;
+const totParc=p=>Math.round((p.valorParcela*p.n+(p.dif||0))*100)/100;
+function dividir(total,n){const vp=Math.floor(total/n*100)/100;return{vp,dif:Math.round((total-vp*n)*100)/100}}
 const fatGasto=g=>{const cid=g.pag||padrao.g;if(!cartoes[cid])return null;return g.fat?monIdx(g.fat):faturaDe(cid,new Date(g.data))};
 
 /* ================= Recorrentes ================= */
@@ -229,7 +233,7 @@ function recData(r,t){if(recCartao(r))return vencData(r.pag,t);const y=Math.floo
 // Gastos do mês t (por data da compra / mês da parcela / dia da cobrança)
 function gastosMes(t){const out=[];
  gastos.forEach(g=>{const d=new Date(g.data);if(idxOf(d)===t)out.push({k:"g",ref:g,desc:g.desc,valor:g.valor,cat:g.cat,pag:g.pag||padrao.g,data:d})});
- parcelas.forEach(p=>{const k=t-parcIdx(p)+1;if(k>=1&&k<=p.n)out.push({k:"p",ref:p,desc:p.desc,valor:p.valorParcela,cat:p.cat,pag:p.cartao||padrao.p,parc:`${k}/${p.n}`,data:new Date(Math.floor(t/12),t%12,1)})});
+ parcelas.forEach(p=>{const k=t-parcIdx(p)+1;if(k>=1&&k<=p.n)out.push({k:"p",ref:p,desc:p.desc,valor:vParc(p,k),cat:p.cat,pag:p.cartao||padrao.p,parc:`${k}/${p.n}`,data:new Date(Math.floor(t/12),t%12,1)})});
  recorrentes.forEach(r=>{if(r.tipo==="gasto"&&recAtivo(r,t))out.push({k:"r",ref:r,desc:r.desc,valor:r.valor,cat:r.cat,pag:r.pag,data:recData(r,t)})});
  return out}
 function entradasMes(t){const out=[];
@@ -239,7 +243,7 @@ function entradasMes(t){const out=[];
 // Itens de uma fatura (i = mês de vencimento)
 function itensFatura(cid,i){const its=[];
  gastos.forEach(g=>{if((g.pag||padrao.g)===cid&&fatGasto(g)===i)its.push({d:g.desc,v:g.valor})});
- parcelas.forEach(p=>{if((p.cartao||padrao.p)!==cid)return;const k=i-parcIdx(p)+1;if(k>=1&&k<=p.n)its.push({d:`${p.desc} (${k}/${p.n})`,v:p.valorParcela})});
+ parcelas.forEach(p=>{if((p.cartao||padrao.p)!==cid)return;const k=i-parcIdx(p)+1;if(k>=1&&k<=p.n)its.push({d:`${p.desc} (${k}/${p.n})`,v:vParc(p,k)})});
  recorrentes.forEach(r=>{if(r.tipo!=="gasto"||r.pag!==cid)return;if(recAtivo(r,i))its.push({d:`${r.desc} (fixo)`,v:r.valor})});
  return its}
 function fluxo(t){const ent=entradasMes(t).reduce((s,x)=>s+x.valor,0);
@@ -252,11 +256,24 @@ const SB_URL="https://ztuxxavpojhhzhnwyysa.supabase.co",SB_KEY="sb_publishable_O
 const sb=window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true}});
 const setStatus=t=>{$("status").textContent=t};
 function saveLocal(){try{localStorage.setItem("gastos",JSON.stringify({uid,gastos,parcelas,entradas,recorrentes,aprendido,orcamento,cartoes,padrao}))}catch(e){}}
-let pend=0;
-async function salvar(col,id,data){saveLocal();pend++;setStatus("Salvando…");
- try{const{error}=await sb.from("docs").upsert({user_id:uid,col,id,data,updated_at:new Date().toISOString()},{onConflict:"user_id,col,id"});if(error)throw error;
-  if(--pend===0)setStatus("Sincronizado")}catch(e){pend--;setStatus("Erro ao salvar: "+(e.message||e))}}
-async function apagarDoc(col,id){saveLocal();try{const{error}=await sb.from("docs").delete().eq("col",col).eq("id",id);if(error)throw error;setStatus("Sincronizado")}catch(e){setStatus("Erro ao apagar: "+(e.message||e))}}
+// Fila de alterações: tudo é guardado no aparelho primeiro e enviado quando houver conexão
+let fila={},enviando=false;
+const filaKey=()=>"fila_"+uid,nFila=()=>Object.keys(fila).length;
+function saveFila(){try{localStorage.setItem(filaKey(),JSON.stringify(fila))}catch(e){}}
+function loadFila(){try{fila=JSON.parse(localStorage.getItem(filaKey())||"{}")||{}}catch(e){fila={}}}
+const msgPend=()=>`Sem conexão — ${nFila()} alteração(ões) guardada(s) neste aparelho. Envio automático quando a internet voltar.`;
+async function enviarFila(){if(enviando||!uid)return;enviando=true;
+ try{while(nFila()){const k=Object.keys(fila)[0],op=fila[k];let r;
+   if(op.del)r=await sb.from("docs").delete().eq("col",op.col).eq("id",op.id);
+   else r=await sb.from("docs").upsert({user_id:uid,col:op.col,id:op.id,data:op.data,updated_at:op.ts},{onConflict:"user_id,col,id"});
+   if(r.error)throw r.error;if(fila[k]===op)delete fila[k];saveFila()}
+  setStatus("Sincronizado")}
+ catch(e){setStatus(msgPend())}finally{enviando=false}}
+function enfileirar(op){fila[op.col+"|"+op.id]={...op,ts:new Date().toISOString()};saveFila();saveLocal();setStatus("Salvando…");return enviarFila()}
+const salvar=(col,id,data)=>enfileirar({col,id,data:JSON.parse(JSON.stringify(data))});
+const apagarDoc=(col,id)=>enfileirar({col,id,del:true});
+setInterval(()=>{if(uid&&nFila())enviarFila()},30000);
+window.addEventListener("online",()=>{if(uid)carregar()});
 const salvarAprendido=()=>salvar("config","aprendido",{m:aprendido});
 const salvarCfg=()=>{$("cfgmsg").textContent="Salvo.";salvar("config","cartoes",{c:cartoes,padrao})};
 
@@ -277,7 +294,7 @@ function prevNovo(){const p=parse($("in").value);if(!p){$("prev").textContent=""
  const cid=$("pag").value,n=nParc(),cat=categorizar(p.desc);
  if(!cartoes[cid]){$("prev").textContent=`→ ${brl(p.valor)} em ${cat}`;return}
  const fi=faturaDe(cid,dataNovo());
- $("prev").textContent=n>1?`→ ${n}x de ${brl(Math.round(p.valor/n*100)/100)} em ${cat} · fatura de ${mesAbr(fi)} até ${mesAbr(fi+n-1)}`:`→ ${brl(p.valor)} em ${cat} · fatura de ${mesAbr(fi)}`}
+ const dv=dividir(p.valor,n);$("prev").textContent=n>1?`→ ${n}x de ${brl(dv.vp)}${dv.dif?` (1ª de ${brl(dv.vp+dv.dif)})`:""} em ${cat} · fatura de ${mesAbr(fi)} até ${mesAbr(fi+n-1)}`:`→ ${brl(p.valor)} em ${cat} · fatura de ${mesAbr(fi)}`}
 $("in").addEventListener("input",prevNovo);$("fparc").addEventListener("change",prevNovo);$("fdata").addEventListener("input",prevNovo);
 $("pag").addEventListener("change",()=>{parcVis();prevNovo()});
 $("f").addEventListener("submit",e=>{e.preventDefault();const p=parse($("in").value);
@@ -285,7 +302,7 @@ $("f").addEventListener("submit",e=>{e.preventDefault();const p=parse($("in").va
  const d=dataNovo(),n=nParc();let msg="";
  if(modo==="e"){const x={id:novoId("e"),desc:p.desc,valor:p.valor,data:d.toISOString()};entradas.push(x);salvar("entradas",x.id,x);selIdx=idxOf(d)}
  else if(n>1){const cid=$("pag").value,fi=faturaDe(cid,d);
-  const x={id:novoId("p"),desc:p.desc,valorParcela:Math.round(p.valor/n*100)/100,n,inicio:idxMon(fi),cat:categorizar(p.desc),cartao:cid,data:d.toISOString()};
+  const{vp,dif}=dividir(p.valor,n);const x={id:novoId("p"),desc:p.desc,valorParcela:vp,n,inicio:idxMon(fi),cat:categorizar(p.desc),cartao:cid,data:d.toISOString()};if(dif)x.dif=dif;
   parcelas.push(x);salvar("parcelas",x.id,x);selIdx=idxOf(d);msg=fi===idxOf(d)?`Parcelado em ${n}x.`:`Parcelado em ${n}x: a 1ª parcela entra em ${MESES[fi%12].toLowerCase()} (mês da fatura).`}
  else{const g={id:novoId(""),desc:p.desc,valor:p.valor,cat:categorizar(p.desc),data:d.toISOString(),pag:$("pag").value};gastos.push(g);salvar("gastos",g.id,g);selIdx=idxOf(d)}
  $("in").value="";$("fparc").value="1";$("fdata").value=ymd(new Date());render();$("prev").textContent=msg});
@@ -315,7 +332,7 @@ $("shCan").onclick=fecharEditor;$("sheet").addEventListener("click",e=>{if(e.tar
 $("shf").addEventListener("submit",e=>{e.preventDefault();if(!edit)return;const{kind,obj}=edit;
  const v=num($("shV").value),desc=$("shD").value.trim();if(!(v>0)||!desc)return;
  if(kind==="p"){const n=parseInt($("shN").value,10),ini=$("shIni").value;if(!(n>=1&&n<=120)||!/^\d{4}-\d{2}$/.test(ini))return;
-  obj.desc=desc;obj.valorParcela=v;obj.n=n;obj.inicio=ini;if(obj.cat!==$("shCat").value){obj.cat=$("shCat").value;aprendido[norm(obj.desc)]=obj.cat;salvarAprendido()}
+  if(obj.dif&&(obj.valorParcela!==v||obj.n!==n))delete obj.dif;obj.desc=desc;obj.valorParcela=v;obj.n=n;obj.inicio=ini;if(obj.cat!==$("shCat").value){obj.cat=$("shCat").value;aprendido[norm(obj.desc)]=obj.cat;salvarAprendido()}
   if($("shPag").value)obj.cartao=$("shPag").value;salvar("parcelas",obj.id,obj);fecharEditor();render();return}
  obj.desc=desc;obj.valor=v;
  if(kind!=="r"&&$("shData").value){const old=new Date(obj.data),nd=fromYmd($("shData").value);if(ymd(old)!==ymd(nd))obj.data=nd.toISOString()}
@@ -385,9 +402,9 @@ $("pf").addEventListener("submit",e=>{e.preventDefault();
  p.id=novoId("p");parcelas.push(p);salvar("parcelas",p.id,p);
  ["pd","pv","pk","pn"].forEach(id=>$(id).value="");pcManual=false;piniManual=false;piniPadrao();$("pprev").textContent="Parcelamento registrado.";render()});
 function renderParc(){const ativos=parcelas.filter(p=>{const k=hojeIdx-parcIdx(p)+1;return k<=p.n});
- const mesV=parcelas.reduce((s,p)=>{const k=hojeIdx-parcIdx(p)+1;return s+(k>=1&&k<=p.n?p.valorParcela:0)},0);
+ const mesV=parcelas.reduce((s,p)=>{const k=hojeIdx-parcIdx(p)+1;return s+(k>=1&&k<=p.n?vParc(p,k):0)},0);
  $("parcSum").textContent=parcelas.length?`${ativos.length} ativo(s) · ${brl(mesV)} neste mês`:"Nenhum parcelamento ainda";const proj=$("proj");proj.innerHTML="";const vals=[];
- for(let i=0;i<12;i++){const t=hojeIdx+i;vals.push([t,parcelas.reduce((s,p)=>{const k=t-parcIdx(p)+1;return s+(k>=1&&k<=p.n?p.valorParcela:0)},0)])}
+ for(let i=0;i<12;i++){const t=hojeIdx+i;vals.push([t,parcelas.reduce((s,p)=>{const k=t-parcIdx(p)+1;return s+(k>=1&&k<=p.n?vParc(p,k):0)},0)])}
  const max=Math.max(...vals.map(v=>v[1]));
  if(!max)proj.innerHTML='<div class="mu">Nenhuma parcela nos próximos meses.</div>';
  else vals.forEach(([t,v])=>{const r=el("div","proj");const tr=el("div","trk"),i=el("i");i.style.width=v/max*100+"%";tr.appendChild(i);r.append(el("span",null,mesAbr(t)),tr,el("span","r",brl(v)));proj.appendChild(r)});
@@ -398,7 +415,7 @@ function renderParc(){const ativos=parcelas.filter(p=>{const k=hojeIdx-parcIdx(p
   ps.sort((a,b)=>parcIdx(a)-parcIdx(b)).forEach(p=>{const st=parcIdx(p),k=hojeIdx-st+1,pagas=Math.min(Math.max(k,0),p.n);
    const it=el("div","pi");const r1=el("div","prow");r1.append(el("b",null,p.desc),el("span",null,`${brl(p.valorParcela)}/mês`));
    const tr=el("div","trk"),i=el("i");i.style.width=pagas/p.n*100+"%";tr.appendChild(i);
-   const r2=el("div","prow mu");r2.appendChild(el("span",null,(k<1?`Começa em ${mesAbr(st)}`:k>p.n?"Quitado":`Parcela ${k}/${p.n}`)+` · termina ${mesAbr(st+p.n-1)} · total ${brl(p.valorParcela*p.n)}`));
+   const r2=el("div","prow mu");r2.appendChild(el("span",null,(k<1?`Começa em ${mesAbr(st)}`:k>p.n?"Quitado":`Parcela ${k}/${p.n}`)+` · termina ${mesAbr(st+p.n-1)} · total ${brl(totParc(p))}`));
    const r3=el("div","prow mu");r3.appendChild(el("span",null,`${pagNome(p.cartao||padrao.p)} · ${p.cat}`));const ed=el("button","lk","Editar");ed.type="button";ed.onclick=()=>abrirEditor("p",p);
    r3.appendChild(ed);it.append(r1,tr,r2,r3);pl.appendChild(it)})})}
 
@@ -486,17 +503,21 @@ function aplicar(rows){gastos=[];parcelas=[];entradas=[];recorrentes=[];cartoes=
   Object.keys(CARTOES_ANTIGOS).forEach(k=>{if(usados.has(k))cartoes[k]={...CARTOES_ANTIGOS[k]}});
   if(Object.keys(cartoes).length){padrao={g:cartoes.inter?"inter":"debito",p:cartoes.ailos?"ailos":"debito"};salvar("config","cartoes",{c:cartoes,padrao})}}}
 let carregando=false,carregado=false,cfgAuto=false;
-async function carregar(){if(carregando||pend)return;carregando=true;
- try{const{data,error}=await sb.from("docs").select("col,id,data");if(error)throw error;aplicar(data);carregado=true;saveLocal();initPag();render();setStatus("Sincronizado")}
- catch(e){setStatus("Sem conexão — mostrando a última versão salva neste aparelho.")}finally{carregando=false}}
+async function carregar(){if(carregando)return;carregando=true;
+ try{await enviarFila();if(nFila())return; // ainda há alterações não enviadas: mantém o que está no aparelho
+  const{data,error}=await sb.from("docs").select("col,id,data");if(error)throw error;
+  if(nFila()||enviando)return; // algo foi lançado durante o download: recarrega na próxima vez
+  aplicar(data);carregado=true;saveLocal();initPag();render();setStatus("Sincronizado")}
+ catch(e){setStatus(nFila()?msgPend():"Sem conexão — mostrando a última versão salva neste aparelho.")}finally{carregando=false}}
 function mostrar(q){$("login").hidden=q!=="login";$("app").hidden=q!=="app"}
-async function entrarApp(session){uid=session.user.id;$("quem").textContent="Conectado como "+session.user.email;
+async function entrarApp(session){uid=session.user.id;loadFila();$("quem").textContent="Conectado como "+session.user.email;
  try{const s=JSON.parse(localStorage.getItem("gastos")||"null");if(s&&s.uid===uid){gastos=s.gastos||[];parcelas=s.parcelas||[];entradas=s.entradas||[];recorrentes=s.recorrentes||[];aprendido=s.aprendido||{};orcamento=s.orcamento||{};if(s.cartoes)cartoes=s.cartoes;if(s.padrao)padrao=s.padrao}}catch(e){}
  initPag();rtipo();render();mostrar("app");carregar()}
 $("lform").addEventListener("submit",async e=>{e.preventDefault();$("lmsg").textContent="Entrando…";
  const{data,error}=await sb.auth.signInWithPassword({email:$("lemail").value.trim(),password:$("lsenha").value});
  if(error){$("lmsg").textContent="Não foi possível entrar: confira e-mail e senha.";return}$("lmsg").textContent="";entrarApp(data.session)});
-$("bsair").addEventListener("click",async()=>{await sb.auth.signOut();try{localStorage.removeItem("gastos")}catch(e){}uid=null;gastos=[];parcelas=[];entradas=[];recorrentes=[];mostrar("login")});
+$("bsair").addEventListener("click",async()=>{if(nFila()){await enviarFila();if(nFila()){$("bmsg").textContent=`Há ${nFila()} alteração(ões) ainda não enviada(s). Conecte-se à internet antes de sair, para não perdê-las.`;return}}
+ await sb.auth.signOut();try{localStorage.removeItem("gastos")}catch(e){}uid=null;gastos=[];parcelas=[];entradas=[];recorrentes=[];mostrar("login")});
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&uid)carregar()});
 $("bexp").addEventListener("click",()=>{const blob=new Blob([JSON.stringify({gastos,parcelas,entradas,recorrentes,aprendido,orcamento,cartoes,padrao},null,1)],{type:"application/json"});
  const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="meus-gastos-backup-"+ymd(new Date())+".json";document.body.appendChild(a);a.click();a.remove()});
