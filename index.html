@@ -155,6 +155,7 @@ details.dd>summary{display:flex;align-items:center;gap:10px;cursor:pointer;list-
 <label>Valor<input id="shV" inputmode="decimal" autocomplete="off"></label>
 <label id="shDataL">Data<input id="shData" type="date"></label>
 <label id="shDiaL">Dia do mês<input id="shDia" type="number" min="1" max="31"></label>
+<label id="shFatL" class="full">Fatura<select id="shFat"></select></label>
 <label id="shNL">Nº de parcelas<input id="shN" type="number" min="1" max="120"></label>
 <label id="shIniL">1ª parcela na fatura de<input id="shIni" type="month"></label>
 <label id="shCatL">Categoria<select id="shCat"></select></label>
@@ -217,6 +218,7 @@ function faturaDe(cid,d){const c=cartoes[cid];if(!c)return null;
  let i=idxOf(fech);if(c.venc<=fech.getDate())i++;return i}
 function vencData(cid,i){const d=new Date(Math.floor(i/12),i%12,cartoes[cid].venc);const w=d.getDay();if(w===6)d.setDate(d.getDate()+2);if(w===0)d.setDate(d.getDate()+1);return d}
 const parcIdx=p=>monIdx(p.inicio);
+const fatGasto=g=>{const cid=g.pag||padrao.g;if(!cartoes[cid])return null;return g.fat?monIdx(g.fat):faturaDe(cid,new Date(g.data))};
 
 /* ================= Recorrentes ================= */
 const recCartao=r=>r.tipo==="gasto"&&!!cartoes[r.pag];
@@ -236,7 +238,7 @@ function entradasMes(t){const out=[];
  return out}
 // Itens de uma fatura (i = mês de vencimento)
 function itensFatura(cid,i){const its=[];
- gastos.forEach(g=>{if((g.pag||padrao.g)===cid&&faturaDe(cid,new Date(g.data))===i)its.push({d:g.desc,v:g.valor})});
+ gastos.forEach(g=>{if((g.pag||padrao.g)===cid&&fatGasto(g)===i)its.push({d:g.desc,v:g.valor})});
  parcelas.forEach(p=>{if((p.cartao||padrao.p)!==cid)return;const k=i-parcIdx(p)+1;if(k>=1&&k<=p.n)its.push({d:`${p.desc} (${k}/${p.n})`,v:p.valorParcela})});
  recorrentes.forEach(r=>{if(r.tipo!=="gasto"||r.pag!==cid)return;if(recAtivo(r,i))its.push({d:`${r.desc} (fixo)`,v:r.valor})});
  return its}
@@ -299,8 +301,15 @@ function abrirEditor(kind,obj){edit={kind,obj};const g=kind==="g",e=kind==="e",r
  else if(!r)$("shData").value=ymd(new Date(obj.data));else $("shDia").value=obj.dia;
  const temCat=g||p||(r&&obj.tipo==="gasto");$("shCatL").hidden=!temCat;$("shPagL").hidden=!temCat;$("shPagT").textContent=p?"Cartão":"Pagamento";
  if(temCat){catSelect($("shCat"),obj.cat);fillPag($("shPag"),p?(obj.cartao||padrao.p):g?(obj.pag||padrao.g):obj.pag,p)}
- $("shPag").onchange=r?()=>{$("shDiaL").hidden=!!cartoes[$("shPag").value];if(!$("shDia").value)$("shDia").value=1}:null;
+ $("shPag").onchange=r?()=>{$("shDiaL").hidden=!!cartoes[$("shPag").value];if(!$("shDia").value)$("shDia").value=1}:g?()=>fatOpts(""):null;
+ $("shData").oninput=g?()=>fatOpts($("shFat").value):null;
+ if(g)fatOpts(obj.fat&&cartoes[obj.pag||padrao.g]?String(monIdx(obj.fat)):"");else $("shFatL").hidden=true;
  $("sheet").hidden=false}
+function fatOpts(val){const cid=$("shPag").value,sel=$("shFat");$("shFatL").hidden=!cartoes[cid];if(!cartoes[cid])return;
+ const d=$("shData").value?fromYmd($("shData").value):new Date(),a=faturaDe(cid,d);sel.innerHTML="";
+ const o0=el("option",null,`Automática: ${MESES[a%12].toLowerCase()} (vence ${dm(vencData(cid,a))})`);o0.value="";sel.appendChild(o0);
+ [a+1,a-1].forEach(i=>{const o=el("option",null,`${MESES[i%12]} ${Math.floor(i/12)} (vence ${dm(vencData(cid,i))})`);o.value=String(i);sel.appendChild(o)});
+ sel.value=[...sel.options].some(o=>o.value===val)?val:""}
 const fecharEditor=()=>{$("sheet").hidden=true;edit=null};
 $("shCan").onclick=fecharEditor;$("sheet").addEventListener("click",e=>{if(e.target.id==="sheet")fecharEditor()});
 $("shf").addEventListener("submit",e=>{e.preventDefault();if(!edit)return;const{kind,obj}=edit;
@@ -312,6 +321,7 @@ $("shf").addEventListener("submit",e=>{e.preventDefault();if(!edit)return;const{
  if(kind!=="r"&&$("shData").value){const old=new Date(obj.data),nd=fromYmd($("shData").value);if(ymd(old)!==ymd(nd))obj.data=nd.toISOString()}
  if(kind==="r"&&!$("shDiaL").hidden){const dia=parseInt($("shDia").value,10);if(dia>=1&&dia<=31)obj.dia=dia;else obj.dia=obj.dia||1}
  if(!$("shCatL").hidden){if(obj.cat!==$("shCat").value){obj.cat=$("shCat").value;aprendido[norm(obj.desc)]=obj.cat;salvarAprendido()}obj.pag=$("shPag").value}
+ if(kind==="g"){const fv=$("shFatL").hidden?"":$("shFat").value;if(fv)obj.fat=idxMon(parseInt(fv,10));else delete obj.fat}
  salvar(kind==="g"?"gastos":kind==="e"?"entradas":"recorrentes",obj.id,obj);
  if(kind!=="r")selIdx=idxOf(new Date(obj.data));fecharEditor();render()});
 $("shDel").onclick=()=>{if(!edit)return;const{kind,obj}=edit;
@@ -350,7 +360,8 @@ function renderGastos(){const t=selIdx;$("mtit").textContent=`${MESES[t%12]} ${M
  todos.forEach(x=>{const it=el("div","it");const d=el("div","d",x.desc);
   const ent=x.k==="e"||x.k==="re";const v=el("div","v"+(ent?" pos":""),(ent?"+ ":"")+brl(x.valor));
   const tag=x.k==="p"?`parcela ${x.parc}`:(x.k==="r"||x.k==="re")?"fixo":null;if(tag)d.appendChild(el("span","tag",tag));
-  const meta=ent?`${dm(x.data)} · entrada`:`${x.k==="p"?"":dm(x.data)+" · "}${x.cat} · ${pagNome(x.pag)}`;
+  const fg=x.k==="g"?fatGasto(x.ref):null;
+  const meta=ent?`${dm(x.data)} · entrada`:`${x.k==="p"?"":dm(x.data)+" · "}${x.cat} · ${pagNome(x.pag)}${fg!=null?` (fatura ${mesAbr(fg)}${x.ref.fat?", ajustada":""})`:""}`;
   const m=el("div","m",meta);const a=el("div","a");
   {const k=x.k==="re"?"r":x.k;const b=el("button","lk","Editar");b.type="button";b.onclick=()=>abrirEditor(k,x.ref);a.appendChild(b)}
   it.append(d,v,m,a);l.appendChild(it)})}
